@@ -31,4 +31,8 @@ if __name__ == "__main__":
      ip = get_local_ip()
      code = encode_code(ip, 5555)
      print(f"IP: {ip} -> Code: {code}")
+<<<<<<< HEAD
      print(f"Decoded: {decode_code(code)}")
+=======
+     print(f"Decoded: {decode_code(code)}")
+>>>>>>> e10eec32956f311a1c28ab79c691e36e53af2a5b
