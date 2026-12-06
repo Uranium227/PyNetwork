@@ -28,3 +28,42 @@ class ChatClient:
             pass
         finally:
             self.running = False
+
+    def connect(self) -> None:
+        """Connects to the server and starts the input/send loop."""
+        self.sock.connect((self.host, self.port))
+        self.running = True
+        print(f"[*] Connected to {self.host}:{self.port} as {self.username}")
+        print("[*] Type /quit to disconnect.")
+
+        recv_thread = threading.Thread(target=self._receive_loop, daemon=True)
+        recv_thread.start()
+
+        try:
+            while self.running:
+                text = input("> ")
+                if not self.running:
+                    break
+                if text.strip().lower() == "/quit":
+                    break
+                if not text.strip():
+                    continue
+
+                raw_message = f"[{self.username}] {text}".encode("utf-8")
+                encrypted = self.encrypter.encrypt(raw_message)
+                send_frame(self.sock, encrypted)
+        except (KeyboardInterrupt, EOFError, OSError):
+            pass
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        self.running = False
+        self.sock.close()
+        print("[*] Disconnected.")
+
+
+if __name__ == "__main__":
+    name = input("Username: ").strip() or "User"
+    client = ChatClient(host="127.0.0.1", port=5555, username=name)
+    client.connect()

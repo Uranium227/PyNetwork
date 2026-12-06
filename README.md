@@ -5,9 +5,9 @@ A local-network communication app in Python built around a single Host/Join arch
 ## Current Progress
 
 - [x] **Part 1 — Network Code (`netcode.py`):** Local LAN IP discovery and 6-byte (IPv4 + port) to 8-character Base64 join code encoding/decoding.
-- [ ] **Custom Encryption:** Byte-level custom cipher layer.
-- [ ] **Part 2 — Server:** Multi-client connection handling and message broadcasting.
-- [ ] **Part 3 — Client:** Connection handler for sending and receiving messages.
+- [x] **Custom Encryption:** Byte-level custom cipher layer.
+- [x] **Part 2 — Server:** Multi-client connection handling and message broadcasting.
+- [x] **Part 3 — Client:** Connection handler for sending and receiving messages.
 - [ ] **Part 4 — Entry Point:** Unified CLI to launch in Host or Join mode.
 
 # Encrypter Module
