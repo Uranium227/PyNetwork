@@ -12,6 +12,6 @@ def encrypt_code(code: str):
 
 def decrypt_code(code: str):
     #Decryptes the code
-    
+    decrypter_number += 1
     return code / decrypter_number
 
