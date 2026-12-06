@@ -40,6 +40,7 @@ class ChatServer:
         self.port = port
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.settimeout(1.0)
         self.clients: list[socket.socket] = []
         self.lock = threading.Lock()
         self.running = False
@@ -57,7 +58,7 @@ class ChatServer:
                     dead.append(client)
             for client in dead:
                 self.clients.remove(client)
-                client.close
+                client.close()
 
     def _handle_client(self, client:socket.socket, addr: tuple[str, int]) -> None:
         print(f"[+] Connected: {addr[0]}:{addr[1]}")
@@ -74,7 +75,7 @@ class ChatServer:
                 if client in self.clients:
                     self.clients.remove(client)
             client.close()
-            print(f"[-] Disconnected: {addr[0]:{addr[1]}}")
+            print(f"[-] Disconnected: {addr[0]}:{{addr[1]}}")
 
     def start(self) -> None:
         #Binds the socket and loops to accept incoming clients
@@ -83,14 +84,14 @@ class ChatServer:
         self.running = True
         print(f"[*] Server listening on {self.host}:{self.port}")
 
-        """try:
+        try:
             while self.running:
                 try:
                     client, addr = self.sock.accept()
-                except:
+                except socket.timeout:
                     continue
-                with self.lock:                             //This lines have to be fixed,
-                    self.clients.append(client)             //Something keeps server from stopping or running not full tested
+                with self.lock:                            
+                    self.clients.append(client)  
                 thread = threading.Thread(
                     target=self._handle_client,
                     args=(client, addr),
@@ -100,7 +101,7 @@ class ChatServer:
         except OSError:
             pass
         finally:
-            self.stop()"""
+            self.stop()
 
     def stop(self) -> None:
         #Shuts down the server and closes all active client sockets
