@@ -2,6 +2,9 @@ import base64
 import socket
 import struct
 
+def set_encryption_number():
+     return input("Please set a number for encryption")
+
 def get_local_ip():
     #Returns this machine's LAN IP
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -31,8 +34,4 @@ if __name__ == "__main__":
      ip = get_local_ip()
      code = encode_code(ip, 5555)
      print(f"IP: {ip} -> Code: {code}")
-<<<<<<< HEAD
      print(f"Decoded: {decode_code(code)}")
-=======
-     print(f"Decoded: {decode_code(code)}")
->>>>>>> e10eec32956f311a1c28ab79c691e36e53af2a5b
