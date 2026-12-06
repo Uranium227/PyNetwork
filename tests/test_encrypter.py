@@ -1,7 +1,7 @@
 import unittest
 
-from pynetwork.encrypter import Encrypter
 
+from pynetwork.encrypter import Encrypter
 
 class TestEncrypter(unittest.TestCase):
     def test_round_trip(self):

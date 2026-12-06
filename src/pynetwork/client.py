@@ -1,7 +1,7 @@
 import socket
 import threading
 
-from pynetwork.encrypter import Encrypter
+from encrypter import Encrypter
 from server import recv_frame, send_frame
 
 class ChatClient:
@@ -31,31 +31,39 @@ class ChatClient:
 
     def connect(self) -> None:
         """Connects to the server and starts the input/send loop."""
-        self.sock.connect((self.host, self.port))
-        self.running = True
-        print(f"[*] Connected to {self.host}:{self.port} as {self.username}")
-        print("[*] Type /quit to disconnect.")
-
-        recv_thread = threading.Thread(target=self._receive_loop, daemon=True)
-        recv_thread.start()
-
         try:
-            while self.running:
-                text = input("> ")
-                if not self.running:
-                    break
-                if text.strip().lower() == "/quit":
-                    break
-                if not text.strip():
-                    continue
+            self.sock.connect((self.host, self.port))
 
-                raw_message = f"[{self.username}] {text}".encode("utf-8")
-                encrypted = self.encrypter.encrypt(raw_message)
-                send_frame(self.sock, encrypted)
-        except (KeyboardInterrupt, EOFError, OSError):
-            pass
-        finally:
-            self.close()
+            self.running = True
+            print(f"[*] Connected to {self.host}:{self.port} as {self.username}")
+            print("[*] Type /quit to disconnect.")
+            
+            recv_thread = threading.Thread(target=self._receive_loop, daemon=True)
+            recv_thread.start()
+            
+            try:
+                while self.running:
+                    text = input("> ")
+                    if not self.running:
+                        break
+                    if text.strip().lower() == "/quit":
+                                break
+                    if not text.strip():
+                        continue
+            
+                    raw_message = f"[{self.username}] {text}".encode("utf-8")
+                    encrypted = self.encrypter.encrypt(raw_message)
+                    send_frame(self.sock, encrypted)
+            except (KeyboardInterrupt, EOFError, OSError):
+                pass
+            finally:
+                self.close()
+        except ConnectionRefusedError:
+            print("No connection could be made because the target machine actively refused it")
+            self.running = False
+            client.close()
+            return None
+        
 
     def close(self) -> None:
         self.running = False
