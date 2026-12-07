@@ -117,6 +117,8 @@ class PyNetworkWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("PyNetwork")
         self.resize(620, 520)
+        self.setMaximumSize(620, 520)
+        self.setMinimumSize(620, 520)
 
         self.bridge = NetworkBridge()
         self.server: ChatServer | None = None
@@ -145,7 +147,7 @@ class PyNetworkWindow(QMainWindow):
         self.username_input.setPlaceholderText("Display name (e.g. Tommy)")
 
         # Host section
-        host_label = QLabel("Host a Room")
+        host_label = QLabel("Create a Chat")
         host_label.setObjectName("section")
         host_row = QHBoxLayout()
         self.host_port_input = QLineEdit("5555")
@@ -156,7 +158,7 @@ class PyNetworkWindow(QMainWindow):
         host_row.addWidget(self.host_btn, 2)
 
         # Join section
-        join_label = QLabel("Join a Room")
+        join_label = QLabel("Join a Chat")
         join_label.setObjectName("section")
         self.join_code_input = QLineEdit()
         self.join_code_input.setPlaceholderText("Invite Code (PYN-XXXXX-XXXXX) or IP:Port")
@@ -244,6 +246,9 @@ class PyNetworkWindow(QMainWindow):
         try:
             self.server = ChatServer(host="0.0.0.0", port=port)
             threading.Thread(target=self.server.start, daemon=True).start()
+            self.setMaximumSize(2440, 1600)
+            self.setMinimumSize(620, 520)
+            self.resize(1920, 1080)
         except OSError as exc:
             QMessageBox.critical(self, "Host Error", f"Could not start server: {exc}")
             return
