@@ -61,7 +61,7 @@ class ChatClient:
         except ConnectionRefusedError:
             print("No connection could be made because the target machine actively refused it")
             self.running = False
-            client.close()
+            self.close()
             return None
         
 
