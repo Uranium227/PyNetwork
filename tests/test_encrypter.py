@@ -1,7 +1,7 @@
 import unittest
 
 
-from pynetwork.encrypter import Encrypter
+from pynetwork.encrypter import Encrypter, decode_invite, encode_invite
 
 class TestEncrypter(unittest.TestCase):
     def test_round_trip(self):
@@ -33,6 +33,14 @@ class TestEncrypter(unittest.TestCase):
         encrypted = sender.encrypt(original)
         self.assertNotEqual(wrong_receiver.decrypt(encrypted), original)
 
+    def test_invite_roundtrip(self):
+        code = encode_invite("192.168.1.15", 5555)
+        self.assertTrue(code.startswith("PYN-"))
+        ip, port = decode_invite(code)
+        self.assertEqual((ip, port), ("192.168.1.15", 5555))
+
+    def test_invite_raw_fallback(self):
+        self.assertEqual(decode_invite("127.0.0.1:5555"), ("127.0.0.1", 5555))
 
 if __name__ == "__main__":
     unittest.main()
