@@ -92,7 +92,7 @@ class NetworkBridge(QObject):
         if not self.running or self.sock is None:
             return
         try:
-            raw = f"[{self.username}] {text}".encode("utf-8")
+            raw = f"{self.username}: {text}".encode("utf-8")
             encrypted = self.encrypter.encrypt(raw)
             send_frame(self.sock, encrypted)
         except OSError as exc:
@@ -278,9 +278,11 @@ class PyNetworkWindow(QMainWindow):
         self.msg_input.setFocus()
 
     def on_send_clicked(self) -> None:
+        
         text = self.msg_input.text().strip()
         if not text:
             return
+        self.chat_feed.append(f"You: {text}")
         self.msg_input.clear()
         self.bridge.send_message(text)
 
