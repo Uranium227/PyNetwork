@@ -117,8 +117,8 @@ class PyNetworkWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("PyNetwork")
         self.resize(620, 520)
-        self.setMaximumSize(620, 520)
-        self.setMinimumSize(620, 520)
+        #self.setMaximumSize(620, 520)
+        #self.setMinimumSize(620, 520)  #Need fix
 
         self.bridge = NetworkBridge()
         self.server: ChatServer | None = None
@@ -246,9 +246,9 @@ class PyNetworkWindow(QMainWindow):
         try:
             self.server = ChatServer(host="0.0.0.0", port=port)
             threading.Thread(target=self.server.start, daemon=True).start()
-            self.setMaximumSize(2440, 1600)
-            self.setMinimumSize(620, 520)
-            self.resize(1920, 1080)
+            """self.setMaximumSize(9999, 9999)
+                self.setMinimumSize(9999, 9999) # minumum size should be set and resoulution should be the resize
+                self.resize(1600, 900)"""
         except OSError as exc:
             QMessageBox.critical(self, "Host Error", f"Could not start server: {exc}")
             return
