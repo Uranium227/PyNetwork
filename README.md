@@ -48,7 +48,7 @@ PyNetwork is separated into three independent layers so each part can be tested,
    * Sits directly between the message text and the socket framing layer.
    * Exposes a simple `encrypt(data: bytes) -> bytes` and `decrypt(data: bytes) -> bytes` contract.
 3. **Presentation Layer (`gui.py`):**
-   * Provides the **Launcher** (Host Room / Join Room) and **Chat Window**.
+   * Provides the **Launcher** (Create a Chat / Join a Chat) and **Chat Window**.
    * Bridges background socket threads to the Qt event loop via signals so incoming messages update the screen safely without freezing the UI.
 
 ---
