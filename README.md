@@ -172,7 +172,7 @@ python -m unittest discover tests
 - [x] Length-prefixed TCP framing (`netcode.py`)
 - [x] Multithreaded server and client engine (`server.py`, `client.py`)
 - [x] Modular encryption interface and unit tests (`encrypter.py`, `tests/`)
-- [ ] Native `PySide6` desktop GUI (`gui.py`)
+- [x] Native `PySide6` desktop GUI (`gui.py`)
 - [ ] Structured packet protocol (`JOIN`, `LEAVE`, `MSG`, `DM`, `PING`)
 - [ ] Production E2EE backend (X25519 key exchange + AES-GCM / ChaCha20-Poly1305)
 - [ ] Optional automatic router port forwarding via UPnP (`miniupnpc`)
