@@ -2,9 +2,6 @@ import base64
 import socket
 import struct
 
-def set_encryption_number():
-     return input("Please set a number for encryption")
-
 def get_local_ip():
     #Returns this machine's LAN IP
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
