@@ -14,13 +14,6 @@ A high-speed, serverless peer-to-peer (P2P) local file transfer engine written i
 - [Overview & Design Philosophy](#overview--design-philosophy)
 - [Key Features](#key-features)
 - [Architecture & Module Boundaries](#architecture--module-boundaries)
-- [Binary Wire Protocol](#binary-wire-protocol)
-- [Transfer & Integrity Pipeline](#transfer--integrity-pipeline)
-- [Repository Layout](#repository-layout)
-- [Getting Started](#getting-started)
-- [Benchmarking Methodology](#benchmarking-methodology)
-- [Development Progression](#development-progression)
-- [Roadmap](#roadmap)
 
 ---
 
