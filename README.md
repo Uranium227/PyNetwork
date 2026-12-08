@@ -61,25 +61,6 @@ The project separates low-level transport, transfer coordination, cryptographic/
 
 ---
 
-## Binary Wire Protocol
-
-TCP is a byte stream—it does not preserve message boundaries. Every frame sent over a connection begins with a fixed binary header so the receiver knows the frame type and exact byte count before reading the payload.
-
-### Header Layout (9 Bytes Total)
-
-| Offset | Field | Format | Size | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| `0` | **Message Type** | `uint8` (`!B`) | `1 byte` | Identifies frame role (`0x01` = Metadata Offer, `0x02` = Binary Chunk, `0x03` = Ack / Status / Complete) |
-| `1..8` | **Payload Length** | `uint64` (`!Q`) | `8 bytes` | Exact byte length of the following payload (supports payloads > 4 GB) |
-| `9..N` | **Payload** | `bytes` | `N bytes` | UTF-8 JSON control metadata or raw binary file chunk |
-
-### Protocol Invariants
-- Validate `payload_length` against a sane maximum frame cap before allocating buffers.
-- Always loop `recv` until `remaining == 0` or the peer cleanly closes (`b""`), raising a transport error on unexpected EOF or reset.
-- Never embed raw file bytes inside JSON strings; send control headers separately from binary chunk payloads.
-
----
-
 ## Transfer & Integrity Pipeline
 
 1. **Handshake
