@@ -9,4 +9,4 @@ A basic custom encryption module to keep messages safe.
 
 ## How It Works
 
-The server sets an initial numeric seed (any integer). Each time the cipher is used, the value increments by 1 so the same message does not produce the same output twice.
+The server sets an initial numeric seed (any integer) and uses it to encrypt messages.
