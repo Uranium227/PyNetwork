@@ -15,6 +15,7 @@ def recv_file():
             total_received = 0
             while True:
                 data = conn.recv(1024)
+                print(data)
                 if not data:
                     break
                 f.write(data)
