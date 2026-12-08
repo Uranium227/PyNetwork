@@ -310,6 +310,7 @@ class PyNetworkWindow(QMainWindow):
         self.chat_feed.append(f"[*] Copied {self.invite_code} to clipboard.")
 
     def on_disconnect_clicked(self) -> None:
+        self.send_message("Disconnected")
         self.bridge.disconnect()
 
     def on_disconnected(self) -> None:
