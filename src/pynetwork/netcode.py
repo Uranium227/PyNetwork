@@ -2,20 +2,12 @@ import base64
 import socket
 import struct
 
-def get_local_ip():
-    #Returns this machine's LAN IP
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
-    except OSError:
-            return "127.0.0.1"
-    finally:
-         s.close()
-
 def encode_code(ip: str, port: str) -> str:
      #Packs IPv4 + port into 8-character code
-    packed = socket.inet_aton(ip) + struct.pack("!H", port)
+    try:
+        packed = socket.inet_aton(ip) + struct.pack("!H", port)
+    except OSError:
+         print("OSError packing problem netcode.py")
     return base64.urlsafe_b64encode(packed).decode("ascii")
 
 def decode_code(code: str) -> tuple[str, int]:
@@ -28,7 +20,8 @@ def decode_code(code: str) -> tuple[str, int]:
     return ip, port
 
 if __name__ == "__main__":
-     ip = get_local_ip()
-     code = encode_code(ip, 5555)
+     ip = "127.0.0.1"
+     port = 5555
+     code = encode_code(ip, port)
      print(f"IP: {ip} -> Code: {code}")
-     print(f"Decoded: {decode_code(code)}")
+     print(f"{code} -> Decoded: {decode_code(code)}")
