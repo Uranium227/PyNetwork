@@ -8,9 +8,8 @@ class DownloadingClient:
     def __init__(self):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-    def listen_server(self, host, port):
-        self.sock.connect()
-        self.sock.listen()
+    def connect_server(self, host, port):
+        self.sock.connect("localhost", 9999)
 
     def receive_file(self) -> str:
         chunks = []
@@ -27,9 +26,28 @@ class DownloadingClient:
             bytes_recd = bytes_recd + len(chunk)
         return "".join(chunks)
 
+
+    def send_file(self):
+        self.sock.send("Hello World")
+
+        self.sock.send(b"END")
+        print("File sent succesfully")
+        self.sock.close()
+
+sock = socket.socket()
+
+def connect_server():
+        sock.connect(("localhost", 9999))
+
+def send_file():
+        sock.send(bytes(10101010))
+
+        sock.send(b"END")
+        print("File sent succesfully")
+        sock.close()
+
 if __name__ == "__main__":
     ip = "127.0.0.1"
     port = 5555
-    DownloadingClient.listen_server(ip, port)
-    while True:
-        print(DownloadingClient.receive_file(self=None))
+    connect_server()
+    send_file()
