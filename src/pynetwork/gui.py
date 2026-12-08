@@ -56,7 +56,7 @@ class NetworkBridge(QObject):
 
     def _connect_worker(self, host: str, port: int) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        #sock.settimeout(1.0)
+        #sock.settimeout(1.0) # Server gets affected, can create problems 
         try:
             sock.connect((host, port))
         except ConnectionRefusedError:
