@@ -56,14 +56,22 @@ class NetworkBridge(QObject):
 
     def _connect_worker(self, host: str, port: int) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        #sock.settimeout(1.0)
         try:
             sock.connect((host, port))
         except ConnectionRefusedError:
             sock.close()
             self.error_occurred.emit(
-                f"Connection refused by {host}:{port}. Is the host running?"
+                f"Connection refused by Host. Is the host running?"
             )
+            print("ConnectionRefusedError")
             return
+        except TimeoutError:
+            sock.close()
+            self.error_occurred.emit(
+            f"Connection refused by Host. Is the host running?"
+            )
+            print("TimeoutError")
         except OSError as exc:
             sock.close()
             self.error_occurred.emit(f"Network error: {exc}")
@@ -131,6 +139,8 @@ class PyNetworkWindow(QMainWindow):
         self._build_chat_page()
         self._connect_signals()
         self._apply_styles()
+
+        self.mode: str = None
 
     def _build_launcher_page(self) -> None:
         page = QWidget()
@@ -239,6 +249,7 @@ class PyNetworkWindow(QMainWindow):
 
     def on_host_clicked(self) -> None:
         port = self._parse_port(self.host_port_input.text())
+        self.mode = "Host"
         if port is None:
             return
         username = self.username_input.text().strip() or "Host"
@@ -258,6 +269,7 @@ class PyNetworkWindow(QMainWindow):
 
     def on_join_clicked(self) -> None:
         raw_input = self.join_code_input.text().strip()
+        self.mode = "Connected"
         if not raw_input:
             return
         try:
@@ -276,8 +288,7 @@ class PyNetworkWindow(QMainWindow):
 
     def on_connected(self, target: str) -> None:
         self.chat_feed.clear()
-        mode = "Hosting" if self.server is not None else "Connected"
-        self.status_label.setText(f"{mode} — {self.invite_code}")
+        self.status_label.setText(f"{self.mode} — {self.invite_code}")
         self.chat_feed.append(f"[*] Connected to {target} as {self.bridge.username}")
         self.stack.setCurrentIndex(1)
         self.msg_input.setFocus()
