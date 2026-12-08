@@ -60,7 +60,3 @@ The project separates low-level transport, transfer coordination, cryptographic/
 - **`gui.py` (Desktop Interface & Signal Bridge):** Provides the `PySide6` interface (file/folder selection, host/join controls, progress bars, speed/ETA readouts) and bridges background callbacks into Qt signals safely on the main thread.
 
 ---
-
-## Transfer & Integrity Pipeline
-
-1. **Handshake
