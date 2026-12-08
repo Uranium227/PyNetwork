@@ -1,4 +1,4 @@
-# netcode.md — Wire Framing & Transport Primitives
+# Wire Framing & Transport Primitives
 
 ## Purpose
 Provide low-level, stateless socket framing and byte-level transport helpers shared by `server.py` and `client.py`.
