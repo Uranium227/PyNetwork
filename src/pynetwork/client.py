@@ -6,7 +6,6 @@ def connect_server():
         sock.connect(("localhost", 9999))
 
 def send_file():
-        sock.send(b"START")
         with open("demo.txt", "rb") as f:
             while True:
                 data = f.read(1024)
@@ -16,7 +15,6 @@ def send_file():
                 sock.send(data)
                 sock.send(b"FN")
 
-        sock.send(b"END")
         print("File sent succesfully")
         sock.close()
 

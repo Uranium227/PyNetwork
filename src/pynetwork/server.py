@@ -10,16 +10,22 @@ def connect():
         sock.listen(1)
 
 def recv_file():
+        package_counter = 0
         conn, _ = sock.accept()
         with open("recieved.txt", "wb") as f:
             total_received = 0
             while True:
-                data = conn.recv(1024)
-                print(data)
-                if not data:
+                package_counter += 1
+                raw_data = conn.recv(1024)
+                data = raw_data.decode()
+                if data[0:2] == "ST" and data[len(data)-2:len(data)] == "FN":
+                    outpackage_data = data[2:len(data)-2]
+                    print(outpackage_data)
+                    print("Package is ready")
+                if not raw_data:
                     break
-                f.write(data)
-                total_received += len(data)
+                f.write(raw_data)
+                total_received += len(raw_data)
 
                 if total_received >= 1024*1024:
                     print(f"{total_received // 1024*1024} MB received ")
