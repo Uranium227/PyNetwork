@@ -24,7 +24,7 @@ def recv_file():
                     print("Package is ready")
                 if not raw_data:
                     break
-                f.write(raw_data)
+                f.write(outpackage_data)
                 total_received += len(raw_data)
 
                 if total_received >= 1024*1024:
