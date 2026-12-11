@@ -11,9 +11,7 @@ def send_file():
                 data = f.read(1024)
                 if not data:
                      break
-                sock.send(b"ST")
                 sock.send(data)
-                sock.send(b"FN")
 
         print("File sent succesfully")
         sock.close()

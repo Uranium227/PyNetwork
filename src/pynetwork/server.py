@@ -6,7 +6,7 @@ import time
 sock = socket.socket()
 
 def connect():
-        sock.bind(("localhost", 9999))
+        sock.bind(("0.0.0.0", 9999))
         sock.listen(1)
 
 def recv_file():
@@ -17,20 +17,19 @@ def recv_file():
             while True:
                 package_counter += 1
                 raw_data = conn.recv(1024)
-                data = raw_data.decode()
-                if data[0:2] == "ST" and data[len(data)-2:len(data)] == "FN":
-                    outpackage_data = data[2:len(data)-2]
-                    print(outpackage_data)
-                    print("Package is ready")
                 if not raw_data:
                     break
-                write_data = outpackage_data.encode()
+                write_data = raw_data
                 f.write(write_data)
+                print(raw_data)
+                print(f"{len(raw_data)} is the length of raw data")
                 total_received += len(raw_data)
 
                 if total_received >= 1024*1024:
-                    print(f"{total_received // 1024*1024} MB received ")
-                    time.sleep(0.3)
+                    print(f"{total_received} is the total received")
+                    print(f"{total_received / (1024*1024)} MB received ")
+                    print(f"{package_counter} is the package count")
+                    #time.sleep(0.3)
 
         conn.close()
 
