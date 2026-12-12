@@ -67,7 +67,7 @@ def receive_loop(host="0.0.0.0", port=9999, save_dir="received"):
                 else:
                     recv_file(conn, dest, size)
                     print(f"Received File: {dest}")
-
+    conn.close()
     
 
 if __name__ == "__main__":
