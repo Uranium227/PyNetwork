@@ -7,7 +7,7 @@ import zipfile
 
 sock = socket.socket()
 
-def send_file(host, port, path):
+def send_file(host="0.0.0.0", port=9999, path=""):
         path = os.path.normpath(path)
         name = os.path.basename(path)
         is_dir = os.path.isdir(path)
