@@ -36,7 +36,7 @@ def recv_file(sock, dest_path, size):
                 print(f"{total_received / (1024*1024)} MB received ")
                 print(f"{package_counter} is the package count")
 
-def receive_loop(host="0.0.0.0", port=9999, save_dir="received"):
+def receive_loop(host="0.0.0.0", port=9999, save_dir="Downloads"):
     os.makedirs(save_dir, exist_ok=True)
 
     with socket.create_server((host, port)) as server:
@@ -68,6 +68,7 @@ def receive_loop(host="0.0.0.0", port=9999, save_dir="received"):
                     recv_file(conn, dest, size)
                     print(f"Received File: {dest}")
     conn.close()
+    print("Closed")
     
 
 if __name__ == "__main__":

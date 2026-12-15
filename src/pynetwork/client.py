@@ -47,4 +47,4 @@ def send_file(host="0.0.0.0", port=9999, path=""):
         sock.close()
 
 if __name__ == "__main__":
-    send_file("localhost", 9999, "demo.txt")
+    send_file("localhost", 9999, input("What file do you want to send (Use location):"))
