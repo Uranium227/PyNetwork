@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
         folder_btn.clicked.connect(self._pick_folder)
         path_row = QHBoxLayout()
         path_row.addWidget(self.send_path, 1)
-        path_row.addWidget(file_btn)
+        path_row.addWidget(file_btn) #Need to merge these button into one button
         path_row.addWidget(folder_btn)
 
         form.addRow("Receiver address", self.send_host)
