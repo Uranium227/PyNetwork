@@ -1,270 +1,330 @@
-import socket
+import os
 import sys
 import threading
+import time
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
-    QApplication,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMainWindow,
-    QMessageBox,
-    QPushButton,
-    QStackedWidget,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
+    QApplication, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+    QSpinBox, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from encrypter import Encrypter, decode_invite, encode_invite
-from server import ChatServer, recv_frame, send_frame
-from netcode import get_local_ip
+import client
+import server
+from netcode import TransferCancelled, fmt_size, local_ip
 
-class NetworkBridge(QObject):
-    pass
+DEFAULT_PORT=9999
+BAR_STEPS = 1000                # progress bars use 0..1000 so >2 GB files don't overflow
 
-class PyNetworkWindow(QMainWindow):
+
+class Bridge(QObject):
+    """Worker threads call dispatch(); Qt delivers each signal on the GUI thread."""
+    log = Signal(str)
+    error = Signal(str, str)
+    send_progress = Signal(str, object, object, float)
+    send_finished = Signal(bool, str)
+    recv_state = Signal(bool)
+    recv_started = Signal(str)
+    recv_progress = Signal(str, object, object, float)
+    recv_done = Signal(bool, str)
+
+    def dispatch(self, event):
+        getattr(self, event[0]).emit(*event[1:])
+
+
+class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("PyNetwork")
-        #self.resize(620, 520)
-        #self.setMaximumSize(620, 520)
-        #self.setMinimumSize(620, 520)  #Need fix
+        self.setWindowTitle("File Transfer")
+        self.resize(660, 640)
+        self.setAcceptDrops(True)
 
-        self.bridge = NetworkBridge()
-        self.server: ChatServer | None = None
-        self.invite_code = ""
+        self.bridge = Bridge()
+        self.receiver = None
+        self.listening = False
+        self.sending = False
+        self.send_cancel = threading.Event()
 
-        self.stack = QStackedWidget()
-        self.setCentralWidget(self.stack)
-
-        self._build_launcher_page()
-        self._build_chat_page()
+        self._build()
         self._connect_signals()
-        self._apply_styles()
 
-        self.mode: str = None
+    def _build(self):
+        central = QWidget()
+        root = QVBoxLayout(central)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_send_tab(), "Send")
+        self.tabs.addTab(self._build_receive_tab(), "Receive")
+        root.addWidget(self.tabs)
 
-    def _build_launcher_page(self) -> None:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(40, 32, 40, 32)
-        layout.setSpacing(14)
+        root.addWidget(QLabel("Log"))
+        self.log_view = QPlainTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setMaximumBlockCount(2000)
+        self.log_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        root.addWidget(self.log_view, 1)
+        self.setCentralWidget(central)
 
-        title = QLabel("PyNetwork")
-        title.setObjectName("title")
-        subtitle = QLabel("Low-latency File Transfer")
-        subtitle.setObjectName("subtitle")
+    @staticmethod
+    def _make_bar():
+        bar = QProgressBar()
+        bar.setRange(0, BAR_STEPS)
+        bar.setValue(0)
+        return bar
 
-        self.username_input = QLineEdit()
-        self.username_input.setPlaceholderText("")
+    def _build_send_tab(self):
+        tab = QWidget()
+        form = QFormLayout()
 
-        sender_label = QLabel("Create a Chat")
-        sender_label.setObjectName("section")
-        sender_row = QHBoxLayout()
-        self.sender_port_input = QLineEdit("5555")
-        self.sender_port_input.setPlaceholderText("Port")
-        self.sender_btn = QPushButton("sender Room")
-        self.sender_btn.setObjectName("primary")
-        sender_row.addWidget(self.sender_port_input, 1)
-        sender_row.addWidget(self.sender_btn, 2)
+        self.send_host = QLineEdit("127.0.0.1")
+        self.send_port = QSpinBox()
+        self.send_port.setRange(1, 65535)
+        self.send_port.setValue(DEFAULT_PORT)
+        self.send_port.setMaximumWidth(110)
 
-        # receive section
-        receive_label = QLabel("receive a Chat")
-        receive_label.setObjectName("section")
-        self.receive_code_input = QLineEdit()
-        self.receive_code_input.setPlaceholderText("Invite Code (PYN-XXXXX-XXXXX) or IP:Port")
-        self.receive_btn = QPushButton("Connect")
-        self.receive_btn.setObjectName("primary")
+        self.send_path = QLineEdit()
+        self.send_path.setPlaceholderText("Drop a file or folder anywhere in this window, or use the buttons")
+        self.send_path.setAcceptDrops(False)          # let the window handle drops
+        file_btn = QPushButton("File...")
+        folder_btn = QPushButton("Folder...")
+        file_btn.clicked.connect(self._pick_file)
+        folder_btn.clicked.connect(self._pick_folder)
+        path_row = QHBoxLayout()
+        path_row.addWidget(self.send_path, 1)
+        path_row.addWidget(file_btn)
+        path_row.addWidget(folder_btn)
 
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addSpacing(8)
-        layout.addWidget(QLabel("Username"))
-        layout.addWidget(self.username_input)
-        layout.addSpacing(10)
-        layout.addWidget(sender_label)
-        layout.addLayout(sender_row)
-        layout.addSpacing(10)
-        layout.addWidget(receive_label)
-        layout.addWidget(self.receive_code_input)
-        layout.addWidget(self.receive_btn)
-        layout.addStretch()
+        form.addRow("Receiver address", self.send_host)
+        form.addRow("Port", self.send_port)
+        form.addRow("File or folder", path_row)
 
-        self.stack.addWidget(page)
-
-    def _build_chat_page(self) -> None:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
-
-        top_bar = QHBoxLayout()
-        self.status_label = QLabel("Connected")
-        self.status_label.setObjectName("status")
-        self.copy_btn = QPushButton("Copy Invite Code")
-        self.disconnect_btn = QPushButton("Disconnect")
-        self.disconnect_btn.setObjectName("danger")
-        top_bar.addWidget(self.status_label, 1)
-        top_bar.addWidget(self.copy_btn)
-        top_bar.addWidget(self.disconnect_btn)
-
-        bottom_bar = QHBoxLayout()
-        self.file_input = QLineEdit()
+        self.send_bar = self._make_bar()
+        self.send_status = QLabel("Idle")
         self.send_btn = QPushButton("Send")
-        self.send_btn.setObjectName("primary")
-        bottom_bar.addWidget(self.file_input, 1)
-        bottom_bar.addWidget(self.send_btn)
+        self.send_btn.setDefault(True)
+        self.send_cancel_btn = QPushButton("Cancel")
+        self.send_cancel_btn.setEnabled(False)
+        self.send_btn.clicked.connect(self._start_send)
+        self.send_cancel_btn.clicked.connect(self.send_cancel.set)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(self.send_btn)
+        buttons.addWidget(self.send_cancel_btn)
 
-        layout.addLayout(top_bar)
-        #layout.addWidget(self.chat_feed, 1)
-        layout.addLayout(bottom_bar)
+        layout = QVBoxLayout(tab)
+        layout.addLayout(form)
+        layout.addSpacing(8)
+        layout.addWidget(self.send_bar)
+        layout.addWidget(self.send_status)
+        layout.addLayout(buttons)
+        return tab
 
-        self.stack.addWidget(page)
+    def _build_receive_tab(self):
+        tab = QWidget()
+        form = QFormLayout()
 
-    def _connect_signals(self) -> None:
-        self.sender_btn.clicked.connect(self.on_send_clicked)
-        self.receive_btn.clicked.connect(self.on_receive_clicked)
-        self.send_btn.clicked.connect(self.on_send_clicked)
-        self.file_input.returnPressed.connect(self.on_send_clicked)
-        self.copy_btn.clicked.connect(self.on_copy_invite)
-        self.disconnect_btn.clicked.connect(self.on_disconnect_clicked)
+        self.recv_ip = QLineEdit(local_ip())
+        self.recv_ip.setReadOnly(True)
+        self.recv_host = QLineEdit("0.0.0.0")
+        self.recv_port = QSpinBox()
+        self.recv_port.setRange(1, 65535)
+        self.recv_port.setValue(DEFAULT_PORT)
+        self.recv_port.setMaximumWidth(110)
+        self.recv_dir = QLineEdit(os.path.join(os.path.expanduser("~"), "Downloads"))
+        self.recv_browse = QPushButton("Browse...")
+        self.recv_browse.clicked.connect(self._pick_save_dir)
+        dir_row = QHBoxLayout()
+        dir_row.addWidget(self.recv_dir, 1)
+        dir_row.addWidget(self.recv_browse)
+        self._recv_inputs = [self.recv_host, self.recv_port, self.recv_dir, self.recv_browse]
 
-        self.bridge.connected.connect(self.on_connected)
-        self.bridge.message_received.connect(self.on_message_received)
-        self.bridge.error_occurred.connect(self.on_error)
-        self.bridge.disconnected.connect(self.on_disconnected)
+        form.addRow("Your IP address", self.recv_ip)
+        form.addRow("Listen on", self.recv_host)
+        form.addRow("Port", self.recv_port)
+        form.addRow("Save to", dir_row)
 
-    def _parse_port(self, text: str) -> int | None:
+        warning = QLabel("Anyone who can reach this port can send you files. Only listen "
+                         "while you expect a transfer, and stop afterwards.")
+        warning.setWordWrap(True)
+
+        self.recv_bar = self._make_bar()
+        self.recv_status = QLabel("Not listening")
+        self.recv_btn = QPushButton("Start listening")
+        self.recv_cancel_btn = QPushButton("Cancel current transfer")
+        self.recv_cancel_btn.setEnabled(False)
+        self.recv_btn.clicked.connect(self._toggle_receiver)
+        self.recv_cancel_btn.clicked.connect(self._cancel_receive)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(self.recv_btn)
+        buttons.addWidget(self.recv_cancel_btn)
+
+        layout = QVBoxLayout(tab)
+        layout.addLayout(form)
+        layout.addWidget(warning)
+        layout.addSpacing(8)
+        layout.addWidget(self.recv_bar)
+        layout.addWidget(self.recv_status)
+        layout.addLayout(buttons)
+        return tab
+
+    def _connect_signals(self):
+        b = self.bridge
+        b.log.connect(self._log)
+        b.error.connect(self._show_error)
+        b.send_progress.connect(self._on_send_progress)
+        b.send_finished.connect(self._on_send_finished)
+        b.recv_state.connect(self._on_recv_state)
+        b.recv_started.connect(self._on_recv_started)
+        b.recv_progress.connect(self._on_recv_progress)
+        b.recv_done.connect(self._on_recv_done)
+
+    # ---------- pickers and drag & drop ----------
+    def _pick_file(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a file to send")
+        if path:
+            self.send_path.setText(path)
+
+    def _pick_folder(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose a folder to send")
+        if path:
+            self.send_path.setText(path)
+
+    def _pick_save_dir(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose where to save received files",
+                                                self.recv_dir.text())
+        if path:
+            self.recv_dir.setText(path)
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        self._use_dropped(paths)
+        event.acceptProposedAction()
+
+    def _use_dropped(self, paths):
+        if not paths:
+            return
+        self.send_path.setText(os.path.normpath(paths[0]))
+        self.tabs.setCurrentIndex(0)
+        if len(paths) > 1:
+            self._log("Several items dropped - only the first is used. "
+                      "Put them in one folder to send them together.")
+
+    def _start_send(self):
+        if self.sending:
+            return
+        host = self.send_host.text().strip()
+        path = self.send_path.text().strip().strip('"')
+        if not host:
+            QMessageBox.warning(self, "Missing address", "Enter the receiver's IP address or hostname.")
+            return
+        if not path or not os.path.exists(path):
+            QMessageBox.warning(self, "Nothing to send", "Choose an existing file or folder first.")
+            return
+        port = self.send_port.value()
+
+        self.sending = True
+        self.send_cancel.clear()
+        self.send_btn.setEnabled(False)
+        self.send_cancel_btn.setEnabled(True)
+        self.send_bar.setValue(0)
+        self.send_status.setText("Connecting...")
+        self._log(f"Sending {path} to {host}:{port}")
+        threading.Thread(target=self._send_worker, args=(host, port, path), daemon=True).start()
+
+    def _send_worker(self, host, port, path):
         try:
-            port = int(text.strip())
-            if 1 <= port <= 65535:
-                return port
-        except ValueError:
-            pass
-        QMessageBox.warning(self, "Invalid Port", "Port must be a number between 1 and 65535.")
-        return None
+            msg = client.send_path(host, port, path, self.bridge.send_progress.emit,
+                                   self.send_cancel.is_set)
+            self.bridge.send_finished.emit(True, msg)
+        except TransferCancelled:
+            self.bridge.send_finished.emit(False, "Cancelled")
+        except Exception as e:
+            self.bridge.send_finished.emit(False, f"{type(e).__name__}: {e}")
 
-    def on_send_clicked(self) -> None:
-        port = self._parse_port(self.sender_port_input.text())
-        self.mode = "sender"
-        if port is None:
+    def _toggle_receiver(self):
+        if self.listening:
+            self.recv_btn.setEnabled(False)           # re-enabled by recv_state
+            self.receiver.stop()
             return
-        username = self.username_input.text().strip() or "sender"
-
-        try:
-            self.server = ChatServer(sender="0.0.0.0", port=port)
-            threading.Thread(target=self.server.start, daemon=True).start()
-            """self.setMaximumSize(9999, 9999)
-                self.setMinimumSize(9999, 9999) # minumum size should be set and resoulution should be the resize
-                self.resize(1600, 900)"""
-        except OSError as exc:
-            QMessageBox.critical(self, "sender Error", f"Could not start server: {exc}")
+        save_dir = self.recv_dir.text().strip()
+        if not save_dir:
+            QMessageBox.warning(self, "Missing folder", "Choose a folder to save received files in.")
             return
+        host = self.recv_host.text().strip() or "0.0.0.0"
+        self.recv_btn.setEnabled(False)               # re-enabled by recv_state
+        self.receiver = server.Receiver(host, self.recv_port.value(), save_dir,
+                                        self.bridge.dispatch)
+        self.receiver.start()
 
-        self.invite_code = encode_invite(get_local_ip(), port)
-        self.bridge.connect_to_server("127.0.0.1", port, username)
+    def _cancel_receive(self):
+        if self.receiver:
+            self.receiver.cancel_event.set()
 
-    def on_receive_clicked(self) -> None:
-        raw_input = self.receive_code_input.text().strip()
-        self.mode = "Connected"
-        if not raw_input:
-            return
-        try:
-            sender, port = decode_invite(raw_input)
-        except (ValueError, OSError):
-            QMessageBox.warning(
-                self,
-                "Invalid Invite",
-                "Enter a valid invite code (PYN-XXXXX-XXXXX) or sender:port.",
-            )
-            return
+    @staticmethod
+    def _show_progress(bar, label, phase, done, total, speed):
+        bar.setValue(int(done * BAR_STEPS / total) if total else BAR_STEPS)
+        label.setText(f"{phase}: {fmt_size(done)} / {fmt_size(total)}  ({fmt_size(speed)}/s)")
 
-        username = self.username_input.text().strip() or "User"
-        self.invite_code = raw_input.upper() if raw_input.upper().startswith("PYN-") else f"{sender}:{port}"
-        self.bridge.connect_to_server(sender, port, username)
+    def _on_send_progress(self, phase, done, total, speed):
+        self._show_progress(self.send_bar, self.send_status, phase, done, total, speed)
 
-    def on_connected(self, target: str) -> None:
-        self.chat_feed.clear()
-        self.status_label.setText(f"{self.mode} — {self.invite_code}")
-        self.chat_feed.append(f"[*] Connected to {target} as {self.bridge.username}")
-        self.stack.setCurrentIndex(1)
-        self.file_input.setFocus()
+    def _on_send_finished(self, ok, msg):
+        self.sending = False
+        self.send_btn.setEnabled(True)
+        self.send_cancel_btn.setEnabled(False)
+        self.send_status.setText(msg)
+        self.send_bar.setValue(BAR_STEPS if ok else 0)
+        self._log(("Done: " if ok else "Send failed: ") + msg)
 
-    def on_send_clicked(self) -> None:
-        
-        text = self.file_input.text().strip()
-        if not text:
-            return
-        self.chat_feed.append(f"You: {text}")
-        self.file_input.clear()
-        self.bridge.send_message(text)
+    def _on_recv_state(self, running):
+        self.listening = running
+        self.recv_btn.setEnabled(True)
+        self.recv_btn.setText("Stop listening" if running else "Start listening")
+        for w in self._recv_inputs:
+            w.setEnabled(not running)
+        self.recv_cancel_btn.setEnabled(False)
+        self.recv_bar.setValue(0)
+        self.recv_status.setText("Waiting for an incoming transfer..." if running else "Not listening")
 
-    def on_message_received(self, message: str) -> None:
-        self.chat_feed.append(message)
+    def _on_recv_started(self, name):
+        self.recv_cancel_btn.setEnabled(True)
+        self.recv_bar.setValue(0)
+        self.recv_status.setText(f"Incoming: {name}")
 
-    def on_copy_invite(self) -> None:
-        QApplication.clipboard().setText(self.invite_code)
-        self.chat_feed.append(f"[*] Copied {self.invite_code} to clipboard.")
+    def _on_recv_progress(self, phase, done, total, speed):
+        self._show_progress(self.recv_bar, self.recv_status, phase, done, total, speed)
 
-    def on_disconnect_clicked(self) -> None:
-        self.send_message("Disconnected")
-        self.bridge.disconnect()
+    def _on_recv_done(self, ok, msg):
+        self.recv_cancel_btn.setEnabled(False)
+        self.recv_status.setText(msg)
+        self.recv_bar.setValue(BAR_STEPS if ok else 0)
 
-    def on_disconnected(self) -> None:
-        self.stack.setCurrentIndex(0)
+    def _show_error(self, title, text):
+        QMessageBox.critical(self, title, text)
 
-    def on_error(self, error_msg: str) -> None:
-        QMessageBox.critical(self, "Connection Error", error_msg)
+    def _log(self, msg):
+        self.log_view.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
 
-    def closeEvent(self, event) -> None:
-        self.bridge.disconnect()
+    def closeEvent(self, event):
+        self.send_cancel.set()
+        if self.receiver:
+            self.receiver.stop()
+            self.receiver.join(1.5)
         event.accept()
 
-    def _apply_styles(self) -> None:
-        self.setStyleSheet("""
-            QMainWindow, QWidget {
-                background-color: #121417;
-                color: #E6EDF3;
-                font-family: "Segoe UI", sans-serif;
-                font-size: 14px;
-            }
-            QLabel#title { font-size: 26px; font-weight: bold; }
-            QLabel#subtitle { color: #8B949E; margin-bottom: 8px; }
-            QLabel#section { font-weight: bold; color: #58A6FF; }
-            QLabel#status { font-weight: bold; color: #3FB950; }
-            QLineEdit, QTextEdit {
-                background-color: #1C2128;
-                border: 1px solid #30363D;
-                border-radius: 6px;
-                padding: 8px;
-                color: #E6EDF3;
-            }
-            QLineEdit:focus { border-color: #58A6FF; }
-            QPushButton {
-                background-color: #21262D;
-                border: 1px solid #30363D;
-                border-radius: 6px;
-                padding: 8px 14px;
-            }
-            QPushButton:hover { background-color: #30363D; }
-            QPushButton#primary {
-                background-color: #238636;
-                border-color: #2EA043;
-                font-weight: bold;
-            }
-            QPushButton#primary:hover { background-color: #2EA043; }
-            QPushButton#danger {
-                background-color: #DA3633;
-                border-color: #F85149;
-            }
-            QPushButton#danger:hover { background-color: #F85149; }
-        """)
+
+def main():
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = PyNetworkWindow()
-    window.show()
-    sys.exit(app.exec())
+    main()

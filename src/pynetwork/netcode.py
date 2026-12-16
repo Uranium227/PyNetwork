@@ -1,27 +1,45 @@
-import base64
 import socket
-import struct
+import time
 
-def encode_code(ip: str, port: str) -> str:
-     #Packs IPv4 + port into 8-character code
+CHUNK = 128 * 1024
+IDLE_TIMEOUT = 30.0             # seconds of silence before a transfer is aborted
+ACK_OK, ACK_FAIL = b"\x01", b"\x00"
+
+
+class TransferCancelled(Exception):
+    pass
+
+
+def fmt_size(n):
+    n = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+
+
+def local_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        packed = socket.inet_aton(ip) + struct.pack("!H", port)
+        s.connect(("10.255.255.255", 1))   # no packet is actually sent
+        return s.getsockname()[0]
     except OSError:
-         print("OSError packing problem netcode.py")
-    return base64.urlsafe_b64encode(packed).decode("ascii")
+        return "127.0.0.1"
+    finally:
+        s.close()
 
-def decode_code(code: str) -> tuple[str, int]:
-    #Unpacks 8-character code into ip and port
-    raw = base64.urlsafe_b64decode(code.strip().encode("ascii"))
-    if len(raw) != 6:
-         raise ValueError("Invalid code length")
-    ip = socket.inet_ntoa(raw[:4])
-    port = struct.unpack("!H", raw[4:])[0]
-    return ip, port
 
-if __name__ == "__main__":
-     ip = "127.0.0.1"
-     port = 5555
-     code = encode_code(ip, port)
-     print(f"IP: {ip} -> Code: {code}")
-     print(f"{code} -> Decoded: {decode_code(code)}")
+class Progress:
+    """Throttled progress callback: emit(phase, done, total, bytes_per_second)."""
+
+    def __init__(self, emit, phase, interval=0.1):
+        self.emit, self.phase, self.interval = emit, phase, interval
+        self.start = time.monotonic()
+        self.last = float("-inf")
+
+    def __call__(self, done, total):
+        now = time.monotonic()
+        if done >= total or now - self.last >= self.interval:
+            self.last = now
+            speed = done / max(now - self.start, 1e-6)
+            self.emit(self.phase, done, total, speed)
